@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>UniQuiz | Professional Game Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Nunito', 'sans-serif'] },
+            colors: { 
+                brand: { dark: '#1e1b4b', main: '#4338ca', light: '#818cf8', accent: '#fbbf24' },
+                kahoot: { purple: '#46178f', blue: '#1368ce', green: '#26890c', red: '#e21b3c', yellow: '#ffa602' }
+            },
+            animation: {
+                'fade-in': 'fadeIn 0.3s ease-out',
+                'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+                fadeIn: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
+            },
+            boxShadow: {
+                'arcade': '0 4px 0 rgba(0,0,0,0.2)',
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      .btn-push { transition: all 0.1s; transform: translateY(0); box-shadow: 0 4px 0 rgba(0,0,0,0.2); }
+      .btn-push:active { transform: translateY(4px); box-shadow: none !important; }
+      .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+      
+      /* Avatar Bounce from QuizNova */
+      @keyframes bounce-sm { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+      .animate-bounce-sm { animation: bounce-sm 2s infinite; }
+    </style>
+  </head>
+  <body class="bg-gray-100 font-sans text-gray-800 min-h-screen pb-10 overflow-x-hidden">
+
+    <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-brand-dark bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+        <div class="glass-panel p-10 rounded-3xl shadow-2xl w-full max-w-md animate-fade-in border-t-8 border-brand-main relative">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-brand-main text-white text-3xl font-black rounded-2xl mb-4 shadow-lg">U</div>
+                <h1 class="text-3xl font-black text-gray-800">UniQuiz Portal</h1>
+                <p class="text-gray-500 font-bold text-sm">Faculty & Admin Access Only</p>
+            </div>
+
+            <form onsubmit="event.preventDefault(); attemptLogin();" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Username</label>
+                    <input type="text" id="login-user" class="w-full bg-gray-50 border-2 border-gray-200 rounded-xl px-4 py-3 font-bold focus:border-brand-main outline-none transition" placeholder="Enter ID">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Password</label>
+                    <input type="password" id="login-pass" class="w-full bg-gray-50 border-2 border-gray-200 rounded-xl px-4 py-3 font-bold focus:border-brand-main outline-none transition" placeholder="••••••••">
+                </div>
+                <div id="login-error" class="text-red-500 text-xs font-bold hidden text-center">Invalid Credentials</div>
+                
+                <button type="submit" class="w-full bg-brand-main text-white py-4 rounded-xl font-black text-lg btn-push hover:bg-indigo-700 mt-4">SECURE LOGIN</button>
+            </form>
+            
+            <div class="mt-8 pt-6 border-t border-gray-100 text-center">
+                <p class="text-xs text-gray-400 font-bold mb-2">Student Access</p>
+                <button onclick="toggleStudentJoin()" class="w-full bg-white border-2 border-brand-main text-brand-main py-3 rounded-xl font-black btn-push hover:bg-indigo-50">
+                    🎮 Join Game with PIN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="student-join-screen" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-indigo-900 bg-opacity-95 backdrop-blur-sm">
+        <div class="bg-white p-8 rounded-3xl w-full max-w-md text-center shadow-2xl animate-fade-in border-4 border-indigo-500">
+            <div id="join-step-1">
+                <h2 class="text-3xl font-black mb-2 text-gray-800">Join Session</h2>
+                <p class="text-gray-400 font-bold text-sm mb-6">Enter the code on the projector</p>
+                
+                <input type="text" id="player-name-input" placeholder="Your Nickname" class="w-full text-center text-lg font-bold bg-gray-50 border-2 border-gray-200 rounded-xl py-3 mb-3 focus:border-indigo-500 outline-none">
+                <input type="text" id="game-pin-input" placeholder="GAME PIN" class="w-full text-center text-3xl font-black tracking-widest bg-gray-100 border-2 border-gray-200 rounded-xl py-4 mb-6 uppercase focus:border-indigo-500 outline-none placeholder-gray-300">
+                
+                <div class="flex gap-2">
+                    <button onclick="toggleStudentJoin()" class="flex-1 bg-gray-200 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-300">Cancel</button>
+                    <button onclick="goToAvatarSelection()" class="flex-1 bg-brand-main text-white py-3 rounded-xl font-black btn-push shadow-[0_4px_0_rgb(55,48,163)]">NEXT</button>
+                </div>
+            </div>
+
+            <div id="join-step-2" class="hidden">
+                <h2 class="text-2xl font-black mb-4 text-gray-800">Pick Avatar</h2>
+                <div class="grid grid-cols-4 gap-2 mb-6" id="avatar-grid"></div>
+                <div class="flex gap-2">
+                    <button onclick="document.getElementById('join-step-2').classList.add('hidden'); document.getElementById('join-step-1').classList.remove('hidden');" class="flex-1 text-gray-400 font-bold">Back</button>
+                    <button onclick="joinGame()" class="flex-1 bg-green-500 text-white py-3 rounded-xl font-black btn-push shadow-[0_4px_0_#15803d]">JOIN!</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="player-waiting-screen" class="hidden fixed inset-0 z-[65] bg-purple-600 flex flex-col items-center justify-center text-white p-6 text-center">
+        <div class="w-32 h-32 bg-purple-500 rounded-full flex items-center justify-center text-6xl mb-8 border-4 border-purple-400 animate-bounce-sm" id="waiting-avatar-display">😎</div>
+        <h2 class="text-4xl font-black mb-3">You're In!</h2>
+        <p class="text-purple-200 font-bold text-xl">Look at the big screen.</p>
+        <div class="mt-8 bg-black/20 px-6 py-2 rounded-lg font-mono" id="player-wait-pin">...</div>
+    </div>
+
+    <div id="app-layout" class="hidden flex min-h-screen w-full">
+        <aside class="w-64 bg-white border-r border-gray-200 flex flex-col z-20 shadow-lg hidden md:flex h-screen sticky top-0">
+            <div class="p-6 flex items-center gap-3 border-b border-gray-100">
+                <div class="w-10 h-10 bg-brand-main rounded-xl flex items-center justify-center text-white font-black text-xl">U</div>
+                <div class="leading-tight">
+                    <span class="font-black text-xl text-gray-800 block">UniQuiz</span>
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Faculty Portal</span>
+                </div>
+            </div>
+            
+            <div class="p-4 bg-gray-50 border-b border-gray-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold" id="user-avatar">AD</div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-black text-gray-800 truncate" id="user-name-display">Admin</p>
+                        <p class="text-xs text-green-600 font-bold uppercase" id="user-role-display">Developer</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto py-6 px-3 space-y-2">
+                <button onclick="nav('library')" id="nav-library" class="sidebar-link w-full flex items-center gap-4 px-4 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-50 transition active bg-indigo-50 text-brand-main">
+                    <span>📚</span> Course Library
+                </button>
+                <button onclick="nav('reports')" id="nav-reports" class="sidebar-link w-full flex items-center gap-4 px-4 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-50 transition">
+                    <span>📊</span> Grade Reports
+                </button>
+                
+                <div id="admin-menu" class="hidden pt-6 mt-6 border-t border-gray-200">
+                    <p class="px-4 text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Developer Zone</p>
+                    <button onclick="nav('users')" id="nav-users" class="sidebar-link w-full flex items-center gap-4 px-4 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-50 transition">
+                        <span>👥</span> Manage Faculty
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-gray-100">
+                <button onclick="logout()" class="w-full text-left px-4 py-2 text-red-500 font-bold text-sm hover:bg-red-50 rounded-lg transition">Log Out</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 bg-gray-100 h-full">
+            <div class="p-8 max-w-6xl mx-auto">
+                
+                <div id="view-library" class="animate-fade-in">
+                    <header class="flex justify-between items-center mb-8">
+                        <div>
+                            <h2 class="text-3xl font-black text-gray-800">My Library</h2>
+                            <p class="text-gray-500 font-bold text-sm">Select a quiz to host live for students.</p>
+                        </div>
+                        <button onclick="document.getElementById('create-modal').classList.remove('hidden')" class="bg-brand-main text-white px-6 py-3 rounded-xl font-bold text-sm btn-push hover:bg-indigo-700 shadow-[0_4px_0_rgb(55,48,163)]">+ Create Quiz</button>
+                    </header>
+                    
+                    <div id="quiz-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        </div>
+                </div>
+
+                <div id="view-reports" class="hidden animate-fade-in">
+                    <h2 class="text-3xl font-black text-gray-800 mb-8">Performance Reports</h2>
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="p-4 text-xs font-black text-gray-400 uppercase">Date</th>
+                                    <th class="p-4 text-xs font-black text-gray-400 uppercase">Quiz</th>
+                                    <th class="p-4 text-xs font-black text-gray-400 uppercase">Participants</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="border-b border-gray-100"><td class="p-4 font-bold text-gray-500">Dec 05</td><td class="p-4 font-bold">Physics Mid-Term</td><td class="p-4 font-bold text-green-600">34 Students</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="view-users" class="hidden animate-fade-in">
+                    <header class="mb-8">
+                        <h2 class="text-3xl font-black text-gray-800">Faculty Management</h2>
+                        <p class="text-gray-500 font-bold text-sm">System Admin Access Only.</p>
+                    </header>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 h-fit">
+                            <h3 class="font-black text-lg mb-4 text-indigo-900">Add Professor</h3>
+                            <div class="space-y-4">
+                                <input id="new-name" placeholder="Full Name" class="w-full bg-gray-50 border-2 border-gray-200 p-3 rounded-xl font-bold text-sm outline-none focus:border-brand-main">
+                                <input id="new-user" placeholder="Username" class="w-full bg-gray-50 border-2 border-gray-200 p-3 rounded-xl font-bold text-sm outline-none focus:border-brand-main">
+                                <input id="new-pass" placeholder="Password" class="w-full bg-gray-50 border-2 border-gray-200 p-3 rounded-xl font-bold text-sm outline-none focus:border-brand-main">
+                                <button onclick="addFaculty()" class="w-full bg-green-500 text-white py-3 rounded-xl font-black btn-push shadow-[0_4px_0_#15803d]">Create Account</button>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                            <table class="w-full text-left">
+                                <thead class="bg-gray-50 border-b border-gray-200">
+                                    <tr>
+                                        <th class="p-4 text-xs font-black text-gray-400 uppercase">Name</th>
+                                        <th class="p-4 text-xs font-black text-gray-400 uppercase">Username</th>
+                                        <th class="p-4 text-xs font-black text-gray-400 uppercase">Role</th>
+                                        <th class="p-4 text-xs font-black text-gray-400 uppercase">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="user-list-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <div id="host-lobby-screen" class="hidden fixed inset-0 z-[70] bg-indigo-900 flex flex-col text-white bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+        <div class="p-8 flex justify-between items-start">
+            <div class="bg-indigo-800/50 p-6 rounded-3xl backdrop-blur-sm border border-indigo-700">
+                <div class="text-indigo-300 font-black uppercase tracking-widest text-sm mb-2">Student Join PIN</div>
+                <div class="flex items-center gap-4">
+                    <div id="lobby-pin-display" class="text-7xl font-black tracking-widest text-white font-mono">------</div>
+                </div>
+            </div>
+            <div class="text-center bg-indigo-800/50 px-8 py-4 rounded-2xl backdrop-blur-sm border border-indigo-700">
+                <div class="text-6xl font-black mb-1" id="lobby-count">0</div>
+                <div class="text-sm font-bold uppercase text-indigo-300 tracking-wider">Players</div>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto p-12">
+            <h3 class="text-center text-indigo-300 font-bold uppercase tracking-widest mb-8 opacity-50">Waiting for players to join...</h3>
+            <div id="lobby-player-grid" class="flex flex-wrap gap-6 justify-center"></div>
+        </div>
+        <div class="p-8 bg-indigo-950 flex justify-between items-center shadow-2xl border-t border-indigo-800">
+            <button onclick="document.getElementById('host-lobby-screen').classList.add('hidden'); document.getElementById('app-layout').classList.remove('hidden');" class="text-indigo-400 font-bold hover:text-white transition">Cancel Game</button>
+            <button onclick="startGame()" class="bg-white text-indigo-900 px-16 py-4 rounded-2xl font-black text-2xl shadow-[0_6px_0_#c7d2fe] btn-push hover:bg-indigo-50">START GAME</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="hidden fixed inset-0 z-[80] bg-gray-100 flex flex-col">
+        <div class="bg-white p-6 shadow-md flex justify-between items-center z-10 border-b-4 border-gray-200">
+            <div class="font-black text-gray-400 uppercase tracking-widest text-sm">Question 1</div>
+            <div class="w-12 h-12 rounded-full bg-purple-600 text-white flex items-center justify-center font-black text-xl shadow-lg" id="game-timer">30</div>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <h1 class="text-2xl md:text-5xl font-black text-gray-800 mb-12 max-w-5xl leading-tight" id="question-text">Which is the largest planet in our solar system?</h1>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-5xl h-96">
+                <button onclick="submitAnswer(0)" class="bg-kahoot-red text-white rounded-2xl shadow-[0_6px_0_#9f122a] btn-push flex items-center p-8 text-2xl font-bold h-full group relative overflow-hidden">
+                    <span class="w-full text-center">Jupiter</span>
+                </button>
+                <button onclick="submitAnswer(1)" class="bg-kahoot-blue text-white rounded-2xl shadow-[0_6px_0_#0d4991] btn-push flex items-center p-8 text-2xl font-bold h-full group relative overflow-hidden">
+                    <span class="w-full text-center">Mars</span>
+                </button>
+                <button onclick="submitAnswer(2)" class="bg-kahoot-yellow text-white rounded-2xl shadow-[0_6px_0_#976f00] btn-push flex items-center p-8 text-2xl font-bold h-full group relative overflow-hidden">
+                    <span class="w-full text-center">Earth</span>
+                </button>
+                <button onclick="submitAnswer(3)" class="bg-kahoot-green text-white rounded-2xl shadow-[0_6px_0_#1a6008] btn-push flex items-center p-8 text-2xl font-bold h-full group relative overflow-hidden">
+                    <span class="w-full text-center">Venus</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="create-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-gray-900 bg-opacity-90 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl w-full max-w-lg animate-fade-in shadow-2xl p-8">
+            <h2 class="text-3xl font-black text-gray-800 mb-2">Create New Quiz</h2>
+            <input type="text" id="new-set-title" placeholder="Quiz Title (e.g. Chem 101)" class="w-full bg-gray-100 border-2 border-gray-200 rounded-2xl px-6 py-4 font-bold text-xl mb-6 focus:border-brand-main outline-none">
+            <div class="flex justify-end gap-4">
+                <button onclick="document.getElementById('create-modal').classList.add('hidden')" class="text-gray-500 font-bold px-6 py-3 hover:bg-gray-100 rounded-xl transition">Cancel</button>
+                <button onclick="saveNewSet()" class="bg-brand-main text-white font-black px-8 py-3 rounded-xl btn-push shadow-[0_4px_0_rgb(55,48,163)]">CREATE</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, updateDoc, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 1. LOCAL AUTH & DATA (UniQuiz Logic) ---
+        const DEFAULT_USERS = [
+            { id: 1, name: "Developer (You)", user: "admin", pass: "admin123", role: "admin" },
+            { id: 2, name: "Prof. Johnson", user: "prof", pass: "teach", role: "faculty" }
+        ];
+
+        // Store users in localStorage so you don't lose them on refresh
+        let localUsers = JSON.parse(localStorage.getItem('uniquiz_users')) || DEFAULT_USERS;
+        let currentUser = null;
+
+        // --- 2. FIREBASE CONFIG (IMPLANTED FROM YOUR INDEX.HTML) ---
+        // These keys are extracted directly from the file you uploaded.
+        const firebaseConfig = {
+            apiKey: "AIzaSyDLYprGX6HAk4dCnfTXewqpcm4Hs7N_c-8",
+            authDomain: "quiznova-2254c.firebaseapp.com",
+            projectId: "quiznova-2254c",
+            storageBucket: "quiznova-2254c.firebasestorage.app",
+            messagingSenderId: "596298838742",
+            appId: "1:596298838742:web:d21d35872a4f8030944f77"
+        };
+
+        let app, auth, db, appId;
+        let fbUser = null;
+        let currentGameId = null;
+        let timerInterval = null;
+        let quizList = [ { title: "Biology 101: Mitosis" }, { title: "Engineering Math" }, { title: "History of Art" } ];
+        const AVATARS = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵'];
+        let selectedAvatar = '😎';
+
+        // Initialize Firebase Silently
+        async function initFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                appId = 'uniquiz-live';
+                await signInAnonymously(auth);
+                auth.onAuthStateChanged((u) => { 
+                    if(u) {
+                        fbUser = u;
+                        console.log("🔥 Connected to Firebase: " + u.uid); 
+                    }
+                });
+            } catch (err) {
+                console.warn("Connection Error:", err);
+                alert("Could not connect to Firebase servers. Check console.");
+            }
+        }
+        initFirebase(); // Start trying to connect immediately
+
+        // --- 3. EXPORT FUNCTIONS TO WINDOW (For HTML onclicks) ---
+
+        window.attemptLogin = () => {
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+            const found = localUsers.find(user => user.user === u && user.pass === p);
+
+            if (found) {
+                currentUser = found;
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-layout').classList.remove('hidden');
+                
+                // Set UI Details
+                document.getElementById('user-name-display').textContent = currentUser.name;
+                document.getElementById('user-role-display').textContent = currentUser.role === 'admin' ? 'System Developer' : 'Faculty Member';
+                document.getElementById('user-avatar').textContent = currentUser.name.substring(0,2).toUpperCase();
+                
+                // Admin Restriction
+                if(currentUser.role === 'admin') {
+                    document.getElementById('admin-menu').classList.remove('hidden');
+                    renderUserList();
+                } else {
+                    document.getElementById('admin-menu').classList.add('hidden');
+                }
+                
+                renderLibrary();
+                window.nav('library');
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+                document.getElementById('auth-screen').classList.add('animate-shake');
+                setTimeout(() => document.getElementById('auth-screen').classList.remove('animate-shake'), 500);
+            }
+        };
+
+        window.logout = () => {
+            currentUser = null;
+            document.getElementById('app-layout').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            document.getElementById('login-user').value = '';
+            document.getElementById('login-pass').value = '';
+        };
+
+        window.nav = (view) => {
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('bg-indigo-50', 'text-brand-main'));
+            const link = document.getElementById(`nav-${view}`);
+            if(link) link.classList.add('bg-indigo-50', 'text-brand-main');
+
+            ['view-library', 'view-reports', 'view-users'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.classList.add('hidden');
+            });
+            document.getElementById(`view-${view}`).classList.remove('hidden');
+        };
+
+        // --- USER MANAGEMENT (Admin Only) ---
+        window.renderUserList = () => {
+            const tbody = document.getElementById('user-list-body');
+            tbody.innerHTML = '';
+            localUsers.forEach(u => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-100 hover:bg-gray-50";
+                
+                let deleteBtn = u.role !== 'admin' 
+                    ? `<button onclick="deleteUser(${u.id})" class="text-red-500 font-bold text-xs hover:underline">Revoke</button>`
+                    : `<span class="text-gray-300 text-xs italic">Protected</span>`;
+
+                const roleBadge = u.role === 'admin' 
+                    ? `<span class="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs font-black uppercase">Dev</span>`
+                    : `<span class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-black uppercase">Prof</span>`;
+
+                tr.innerHTML = `<td class="p-4 font-bold text-gray-800">${u.name}</td><td class="p-4 text-sm font-mono text-gray-500">${u.user}</td><td class="p-4">${roleBadge}</td><td class="p-4">${deleteBtn}</td>`;
+                tbody.appendChild(tr);
+            });
+        };
+
+        window.addFaculty = () => {
+            const name = document.getElementById('new-name').value;
+            const user = document.getElementById('new-user').value;
+            const pass = document.getElementById('new-pass').value;
+            if(name && user && pass) {
+                if(localUsers.some(u => u.user === user)) { alert("Username taken!"); return; }
+                localUsers.push({ id: Date.now(), name, user, pass, role: 'faculty' });
+                localStorage.setItem('uniquiz_users', JSON.stringify(localUsers));
+                window.renderUserList();
+                document.getElementById('new-name').value = '';
+                document.getElementById('new-user').value = '';
+                document.getElementById('new-pass').value = '';
+                alert(`Professor ${name} added!`);
+            }
+        };
+
+        window.deleteUser = (id) => {
+            if(confirm("Revoke access?")) {
+                localUsers = localUsers.filter(u => u.id !== id);
+                localStorage.setItem('uniquiz_users', JSON.stringify(localUsers));
+                window.renderUserList();
+            }
+        };
+
+        // --- LIBRARY & QUIZ ---
+        window.renderLibrary = () => {
+            const grid = document.getElementById('quiz-grid');
+            grid.innerHTML = '';
+            quizList.forEach(q => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl p-6 shadow-sm border border-gray-200 hover:shadow-lg transition flex flex-col justify-between h-64";
+                card.innerHTML = `
+                    <div class="h-24 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl mb-4 flex items-center justify-center text-4xl text-white">📝</div>
+                    <h3 class="font-black text-lg mb-1 leading-tight">${q.title}</h3>
+                    <button onclick="initiateHostSession('${q.title}')" class="w-full bg-brand-main text-white py-3 rounded-lg font-bold shadow-sm btn-push hover:bg-indigo-700 mt-auto">Host Live</button>
+                `;
+                grid.appendChild(card);
+            });
+        };
+
+        window.saveNewSet = () => {
+            const t = document.getElementById('new-set-title').value;
+            if(t) {
+                quizList.push({ title: t });
+                window.renderLibrary();
+                document.getElementById('create-modal').classList.add('hidden');
+            }
+        };
+
+        // --- GAME ENGINE (HOST) ---
+        window.initiateHostSession = async (title) => {
+            if(!db || !fbUser) { alert("Multiplayer unavailable. (Firebase not connected)"); return; }
+
+            const pin = Math.floor(100000 + Math.random() * 900000).toString();
+            currentGameId = pin;
+            
+            document.getElementById('host-lobby-screen').classList.remove('hidden');
+            document.getElementById('lobby-pin-display').textContent = pin;
+            
+            try {
+                // Create Game Room in Firestore
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', pin), {
+                    host: currentUser.user,
+                    title: title,
+                    status: 'lobby',
+                    createdAt: Date.now()
+                });
+                
+                // Listen for Players joining
+                onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'games', pin, 'players'), (snap) => {
+                    const players = snap.docs.map(d => d.data());
+                    document.getElementById('lobby-count').textContent = players.length;
+                    const grid = document.getElementById('lobby-player-grid');
+                    grid.innerHTML = '';
+                    players.forEach(p => {
+                        grid.innerHTML += `<div class="bg-white p-3 rounded-xl text-center w-24 animate-fade-in"><div class="text-3xl mb-1">${p.avatar}</div><div class="text-xs font-bold text-gray-800 truncate">${p.name}</div></div>`;
+                    });
+                });
+            } catch(e) { console.error("Host Error:", e); alert("Error creating room. Check console."); }
+        };
+
+        window.startGame = async () => {
+            document.getElementById('host-lobby-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            if(db && currentGameId) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', currentGameId), { status: 'playing' });
+            }
+            // Start Timer
+            let time = 30;
+            const el = document.getElementById('game-timer');
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => { time--; el.textContent = time; if(time<=0) clearInterval(timerInterval); }, 1000);
+        };
+
+        // --- STUDENT JOIN FLOW ---
+        window.toggleStudentJoin = () => document.getElementById('student-join-screen').classList.toggle('hidden');
+        
+        window.goToAvatarSelection = () => {
+             const name = document.getElementById('player-name-input').value;
+             const pin = document.getElementById('game-pin-input').value;
+             if(!name || !pin) return alert("Enter Name and PIN");
+             
+             document.getElementById('join-step-1').classList.add('hidden');
+             document.getElementById('join-step-2').classList.remove('hidden');
+             
+             const grid = document.getElementById('avatar-grid');
+             grid.innerHTML = '';
+             AVATARS.forEach(av => {
+                 const d = document.createElement('div');
+                 d.className = "bg-gray-100 p-2 rounded-lg text-3xl cursor-pointer hover:bg-indigo-100";
+                 d.textContent = av;
+                 d.onclick = () => { selectedAvatar = av; document.querySelectorAll('#avatar-grid div').forEach(x => x.classList.remove('bg-indigo-200')); d.classList.add('bg-indigo-200'); };
+                 grid.appendChild(d);
+             });
+        };
+
+        window.joinGame = async () => {
+            const name = document.getElementById('player-name-input').value;
+            const pin = document.getElementById('game-pin-input').value;
+            
+            if(!db || !fbUser) {
+                alert("Multiplayer unavailable. (Firebase not connected)");
+                return;
+            }
+
+            try {
+                const gameSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', pin));
+                if(gameSnap.exists()) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', pin, 'players', fbUser.uid), {
+                        name, avatar: selectedAvatar, score: 0
+                    });
+                    document.getElementById('student-join-screen').classList.add('hidden');
+                    document.getElementById('player-waiting-screen').classList.remove('hidden');
+                    document.getElementById('waiting-avatar-display').textContent = selectedAvatar;
+                    document.getElementById('player-wait-pin').textContent = "PIN: " + pin;
+                    
+                    // Listen for Game Start
+                    onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'games', pin), (d) => {
+                        if(d.data().status === 'playing') {
+                            document.getElementById('player-waiting-screen').classList.add('hidden');
+                            document.getElementById('game-screen').classList.remove('hidden');
+                        }
+                    });
+                } else { alert("Invalid PIN"); }
+            } catch(e) { console.error(e); alert("Join failed. Check console."); }
+        };
+
+        window.submitAnswer = (idx) => {
+            alert("Answer Submitted! (Waiting for results...)");
+            if(db && currentGameId) {
+                updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', currentGameId, 'players', fbUser.uid), { score: increment(100) });
+            }
+        };
+
+    </script>
+  </body>
+</html>
